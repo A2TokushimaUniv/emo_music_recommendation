@@ -1,0 +1,542 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>感情マップ推薦</title>
+<script src="/plotly.min.js"></script>
+<style>
+:root{--bg:#f6f5f2;--panel:#fff;--ink:#1f2328;--muted:#6b7280;--line:#e5e2dc;--accent:#c2410c;--accent-soft:#fff1e8;}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Hiragino Sans","Noto Sans JP","Meiryo",sans-serif;font-size:14px}
+header{display:flex;align-items:center;gap:16px;padding:10px 16px;border-bottom:1px solid var(--line);background:var(--panel);flex-wrap:wrap}
+header h1{font-size:16px;margin:0;font-weight:700}
+header .sp{flex:1}
+header label{color:var(--muted);font-size:12px}
+.tgt{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--line);font-size:12.5px;background:#fafaf8}
+.tgt b{font-size:12px;color:var(--muted);font-weight:600}.tgt label{display:inline-flex;gap:4px;align-items:center;cursor:pointer;white-space:nowrap}
+.tgt .n{color:var(--muted);font-size:11px}
+.req{display:flex;flex-wrap:wrap;gap:2px 10px;margin-top:6px;font-size:12px}.req b{width:100%;font-size:11.5px;color:var(--muted);font-weight:600}
+.req label{display:inline-flex;gap:3px;align-items:center;cursor:pointer;white-space:nowrap}.req .n{color:var(--muted);font-size:10.5px}
+select,input[type=search]{font:inherit;padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:#fff}
+main{display:grid;grid-template-columns:300px 1fr 400px;gap:12px;padding:12px;height:calc(100vh - 54px)}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:flex;flex-direction:column;min-height:0}
+.panel h2{font-size:13px;margin:0;padding:10px 12px;border-bottom:1px solid var(--line);color:var(--muted);font-weight:600}
+.scroll{overflow:auto;flex:1;min-height:0}
+.cand{display:flex;gap:8px;padding:6px 10px;cursor:pointer;border-bottom:1px solid #f1efea;align-items:center}
+.cand:hover{background:#faf8f5}.cand.sel{background:var(--accent-soft)}
+.cand img{width:72px;height:40px;object-fit:cover;border-radius:4px;flex:none;background:#ddd}
+.cand .t{font-size:12px;line-height:1.3;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.cand .a{font-size:11px;color:var(--muted)}
+#map{flex:1;min-height:0}
+.seed{display:flex;gap:10px;padding:10px 12px;border-bottom:1px solid var(--line);align-items:flex-start}
+.seed img{width:120px;height:67px;object-fit:cover;border-radius:6px;flex:none}
+.rec{display:grid;grid-template-columns:28px 112px 1fr;gap:8px;padding:10px 12px;border-bottom:1px solid #f1efea}
+.rec .rk{font-weight:700;color:var(--accent);font-size:16px;text-align:center;padding-top:4px}
+.rec img{width:112px;height:63px;object-fit:cover;border-radius:5px;cursor:pointer}
+.rec .t{font-size:12.5px;line-height:1.35;font-weight:600}
+.rec .a{font-size:11px;color:var(--muted);margin:2px 0 4px}
+.bars{display:flex;height:9px;border-radius:3px;overflow:hidden;margin-top:3px}
+.bars span{display:block;height:100%}
+.legend{display:flex;flex-wrap:wrap;gap:4px 10px;padding:8px 12px;border-top:1px solid var(--line);font-size:11px;color:var(--muted)}
+.legend i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:3px;vertical-align:-1px}
+.rate{grid-column:2 / 4;display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;margin-top:4px}
+.rate .q{display:flex;align-items:center;gap:4px}
+.rate .q b{font-weight:500;color:var(--muted)}
+.rate button{width:26px;height:26px;border:1px solid var(--line);background:#fff;border-radius:5px;cursor:pointer;font:inherit;font-size:12px}
+.rate button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+.submit{margin:12px;padding:10px;border:0;border-radius:8px;background:var(--accent);color:#fff;font:inherit;font-weight:700;cursor:pointer}
+.submit:disabled{background:#d6d3ce;cursor:default}
+.note{padding:12px;color:var(--muted);font-size:12.5px;line-height:1.6}
+.small{font-size:11px;color:var(--muted)}
+.tabs{display:flex;border-bottom:1px solid var(--line)}
+.tabs button{flex:1;padding:8px;border:0;background:#faf8f5;font:inherit;font-size:12.5px;cursor:pointer;color:var(--muted)}
+.tabs button.on{background:#fff;color:var(--ink);font-weight:700;box-shadow:inset 0 -2px 0 var(--accent)}
+.sr{display:flex;gap:8px;padding:8px 10px;border-bottom:1px solid #f1efea;align-items:center}
+.sr img{width:72px;height:40px;object-fit:cover;border-radius:4px;flex:none;background:#ddd}
+.sr .b{margin-left:auto;flex:none}
+.btn{font:inherit;font-size:12px;padding:4px 10px;border-radius:6px;border:1px solid var(--accent);background:#fff;color:var(--accent);cursor:pointer}
+.btn.fill{background:var(--accent);color:#fff}.btn:disabled{border-color:#d6d3ce;color:#9ca3af;background:#f6f5f2;cursor:default}
+.st{font-size:11px;color:var(--muted);white-space:nowrap}
+.done{color:#0f766e;font-weight:700}
+#login{position:fixed;inset:0;background:var(--bg);display:none;align-items:center;justify-content:center;z-index:20}
+#login .card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:28px 28px 22px;width:min(360px,92vw)}
+#login h2{margin:0 0 4px;font-size:18px}#login p{margin:0 0 16px;color:var(--muted);font-size:12.5px;line-height:1.6}
+#login input{width:100%;font:inherit;font-size:16px;padding:9px 10px;border:1px solid var(--line);border-radius:8px;margin-bottom:10px}
+#login button{width:100%;padding:10px;border:0;border-radius:8px;background:var(--accent);color:#fff;font:inherit;font-weight:700;cursor:pointer}
+#login .err{color:#b42318;font-size:12.5px;min-height:18px}
+.ok{color:#0f766e}
+/* 推薦の根拠（詳しく） */
+.xbtn{font:inherit;font-size:11.5px;color:var(--accent);background:none;border:0;padding:2px 0;cursor:pointer;text-decoration:underline}
+.ytl{font-size:11px;color:#b42318;text-decoration:none;margin-left:6px;white-space:nowrap}.ytl:hover{text-decoration:underline}
+.xp{margin-top:6px;padding:8px 10px;background:#faf8f5;border:1px solid var(--line);border-radius:8px;font-size:12px;line-height:1.55}
+.xp .lv{display:inline-block;font-weight:700;color:#fff;background:var(--accent);border-radius:10px;padding:0 8px;font-size:11.5px;margin-right:6px}
+.xp .lv.l2{background:#ea580c}.xp .lv.l3{background:#f59e0b}.xp .lv.l4{background:#9ca3af}
+.xp .row{display:grid;grid-template-columns:minmax(120px,38%) 1fr 78px;gap:6px;align-items:center;margin:3px 0;font-size:11.5px}
+.xp .bars{position:relative;height:16px}.xp .bars i{position:absolute;left:30%;height:6px;border-radius:3px}
+.xp .bars i.s{top:1px;background:#9ca3af}.xp .bars i.r{top:9px;background:var(--accent)}.xp .bars b{position:absolute;left:30%;top:0;bottom:0;border-left:1px dashed #cfcac2}
+.xp .num{color:var(--muted);font-variant-numeric:tabular-nums;text-align:right}
+.xp .sub{font-weight:700;color:var(--muted);margin-top:6px;font-size:11.5px}
+.xp table{border-collapse:collapse;font-size:11.5px}.xp td{padding:1px 8px 1px 0}.xp .ok{color:#15803d}
+.xp .desc{color:#4b5563;font-size:11.5px}
+/* クラスタの分析 */
+#clModal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;z-index:20;align-items:center;justify-content:center}
+#clModal .box{width:min(1240px,96vw);height:min(860px,94vh);background:#fff;border-radius:12px;display:grid;grid-template-columns:250px 1fr;overflow:hidden}
+#clModal .side{border-right:1px solid var(--line);overflow:auto;background:#faf8f5}
+#clModal .side button{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);background:none;padding:9px 12px;font:inherit;font-size:12.5px;cursor:pointer}
+#clModal .side button.on{background:#fff;box-shadow:inset 3px 0 0 var(--accent);font-weight:700}
+#clModal .main{overflow:auto;padding:14px 18px}
+#clModal h3{margin:4px 0 6px;font-size:15px}#clModal h4{margin:14px 0 6px;font-size:13px;color:#374151}
+.hl{display:inline-block;margin:2px 6px 2px 0;padding:2px 8px;border-radius:10px;font-size:11.5px;border:1px solid}
+.hl.up{border-color:#c2410c;color:#9a3412;background:#fff7ed}.hl.dn{border-color:#2563eb;color:#1e40af;background:#eff6ff}
+.ctab{border-collapse:collapse;font-size:12px;width:100%}.ctab th,.ctab td{border-bottom:1px solid #f0eee9;padding:4px 6px;text-align:right}
+.ctab th:first-child,.ctab td:first-child{text-align:left}.ctab td.up{color:#9a3412;font-weight:700}.ctab td.dn{color:#1e40af;font-weight:700}
+#cloud{width:100%;height:300px;border:1px solid var(--line);border-radius:8px;background:#fff}
+.chip{display:inline-block;font-size:11px;border-radius:10px;padding:1px 8px;margin:2px 4px 0 0;border:1px solid var(--line);background:#fff;white-space:nowrap}
+.chip i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:4px;vertical-align:0}
+.why{margin-top:4px;font-size:11.5px;color:#374151}
+.why .lbl{color:var(--muted);margin-right:2px}
+.modbar{display:flex;height:6px;border-radius:3px;overflow:hidden;margin-top:4px;background:#f1efea}
+.modbar span{display:block;height:100%}
+.badge{display:inline-block;font-size:10px;font-weight:700;color:#fff;background:#0f766e;border-radius:4px;padding:1px 5px;margin-right:4px;vertical-align:1px}
+#player{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;z-index:10}
+#player .box{width:min(860px,92vw);aspect-ratio:16/9;background:#000;position:relative}
+#player iframe{width:100%;height:100%;border:0}
+.likebar{position:absolute;left:0;right:0;bottom:-46px;display:flex;gap:6px;align-items:center;justify-content:center;color:#fff;font-size:13px}
+.likebar button,.lk button{font:inherit;font-size:12px;min-width:30px;padding:3px 6px;border-radius:6px;border:1px solid #d6d3ce;background:#fff;color:#333;cursor:pointer}
+.likebar button.on,.lk button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.lk{display:flex;gap:3px;align-items:center;font-size:11.5px;color:var(--muted);margin-top:4px;flex-wrap:wrap}
+.chips{display:flex;flex-wrap:wrap;gap:4px}.chips button{font:inherit;font-size:11.5px;padding:2px 8px;border-radius:12px;border:1px solid var(--line);background:#fff;cursor:pointer}
+.hsec{padding:8px 10px 4px;font-size:12px;font-weight:700;color:var(--muted)}.hq{padding:5px 10px;font-size:12.5px;cursor:pointer;border-bottom:1px solid #f1efea}.hq:hover{background:#faf8f5}
+#player .x{position:absolute;top:-34px;right:0;color:#fff;cursor:pointer;font-size:14px}
+@media (max-width:1100px){main{grid-template-columns:1fr;height:auto}.panel{max-height:none}#map{height:420px}.scroll{max-height:60vh}}
+</style>
+</head>
+<body>
+<header>
+  <h1>感情マップ推薦</h1>
+  <span id="modeTag" class="small"></span>
+  <span class="sp"></span>
+  <label>地図の軸 <select id="axis"><option value="va">快–不快 × 覚醒–沈静</option><option value="pca">主成分（PCA）</option></select></label>
+  <label id="colorWrap">点の色 <select id="colorBy"><option value="emo">特に多い感情</option><option value="cluster">クラスタ</option></select></label>
+  <label id="methodWrap">推薦手法 <select id="method"></select></label>
+  <label id="trueWrap"><input type="checkbox" id="showTrue"> コメントの感情（正解）も表示</label>
+  <button id="clBtn" class="btn" style="display:none" onclick="openClusters()">クラスタの分析</button>
+  <label id="playWrap" title="埋め込み再生が許可されていない動画が多い場合は「YouTube で開く」に">再生 <select id="playMode"><option value="embed">この画面で</option><option value="youtube">YouTube で開く</option></select></label>
+  <span id="userBox" class="small"></span>
+</header>
+<main>
+  <section class="panel">
+    <h2 id="leftTitle">起点の曲を選ぶ</h2>
+    <div id="tabs" class="tabs" style="display:none"><button id="tabPool" class="on" onclick="tab('pool')">候補から選ぶ</button><button id="tabImp" onclick="tab('imp')" style="display:none">印象で探す</button><button id="tabYT" onclick="tab('yt')" style="display:none">YouTube で探す</button><button id="tabHist" onclick="tab('hist')" style="display:none">履歴・好み</button></div>
+    <div id="panePool" style="display:flex;flex-direction:column;min-height:0;flex:1">
+      <div style="padding:8px 10px;border-bottom:1px solid var(--line)"><input id="q" type="search" placeholder="曲名・アーティストで絞り込み" style="width:100%">
+        <select id="flt" style="width:100%;margin-top:6px"><option value="all">すべての動画</option><option value="db">DB の動画</option></select>
+        <div id="reqBar" class="req" style="display:none"></div></div>
+      <div id="cands" class="scroll"></div>
+    </div>
+    <div id="paneImp" style="display:none;flex-direction:column;min-height:0;flex:1">
+      <div style="padding:8px 10px;border-bottom:1px solid var(--line)"><form onsubmit="impSearch();return false" style="display:flex;gap:6px">
+        <input id="impq" type="search" placeholder="例: 切なくて懐かしい、元気が出る" style="flex:1"><button class="btn fill">探す</button></form>
+        <div id="impEx" class="chips" style="margin-top:6px"></div>
+        <div id="impInfo" class="small" style="margin-top:4px;line-height:1.5"></div></div>
+      <div id="impRes" class="scroll"></div>
+    </div>
+    <div id="paneHist" style="display:none;flex-direction:column;min-height:0;flex:1">
+      <div id="histBox" class="scroll"></div>
+    </div>
+    <div id="paneYT" style="display:none;flex-direction:column;min-height:0;flex:1">
+      <div style="padding:8px 10px;border-bottom:1px solid var(--line)"><form onsubmit="ytSearch();return false" style="display:flex;gap:6px">
+        <input id="ytq" type="search" placeholder="曲名・アーティストで YouTube を検索" style="flex:1"><button class="btn fill">検索</button></form>
+        <div class="small" style="margin-top:6px;line-height:1.5">候補にない曲を選んで「解析する」を押すと、映像・歌詞・音響を解析して推薦できるようになります（数分かかります。その間も候補の曲で続けられます）。</div></div>
+      <div id="ytRes" class="scroll"></div>
+      <div id="jobsBox" style="border-top:1px solid var(--line);max-height:34%;overflow:auto"></div>
+    </div>
+  </section>
+  <section class="panel">
+    <h2>感情マップ <span class="small">（点をクリックすると、その曲を起点にします）</span></h2>
+    <div id="map"></div>
+    <div id="legend" class="legend"></div><div id="legendNote" class="small" style="padding:0 12px 8px">点の色: 平均と比べて特に多いと予測された感情 ／ ◆（緑の縁）: DB にない未知動画</div>
+  </section>
+  <section class="panel">
+    <h2 id="rightTitle">推薦</h2>
+    <div id="tgtBar" class="tgt" style="display:none"></div>
+    <div id="right" class="scroll"><div class="note">左の一覧か地図から、好きな曲を1つ選んでください。<br>選んだ曲とコメントの感情が近いと予測される動画を表示します。</div></div>
+  </section>
+</main>
+<div id="login"><div class="card"><h2>感情マップ推薦</h2><p>実験用の参加者ID と PIN（4桁）を入力してください。</p>
+  <form onsubmit="doLogin();return false"><input id="lpid" placeholder="参加者ID（例: P01）" autocomplete="username">
+  <input id="lpin" placeholder="PIN" type="password" inputmode="numeric" maxlength="8" autocomplete="current-password">
+  <div id="lerr" class="err"></div><button>はじめる</button></form></div></div>
+<div id="clModal" onclick="if(event.target===this)closeClusters()"><div class="box"><div class="side" id="clSide"></div><div class="main" id="clMain"></div></div></div>
+<div id="player"><div class="box"><span class="x" onclick="closePlayer()">✕ 閉じる</span><span class="x" id="ytOpen" style="right:auto;left:0"></span><div id="frameBox" style="width:100%;height:100%"></div>
+  <div id="likeBar" class="likebar" style="display:none"></div></div></div>
+<script>
+const COLORS={excitement:"#e8590c",nostalgia:"#b08900",sadness:"#3b5bdb",healing:"#2f9e44",emotional:"#d6336c",
+  admiration:"#ae3ec9",neutral:"#868e96",creepy:"#495057",anxiety:"#1098ad",mysterious:"#7048e8"};
+const CLCOL=["#1f77b4","#ff7f0e","#2ca02c","#d62728","#9467bd","#8c564b","#e377c2","#7f7f7f","#bcbd22","#17becf","#393b79","#ad494a"];
+const MODCOL={"映像（Gemini）":"#c2410c","映像（画像）":"#f59e0b","歌詞":"#2563eb","音響":"#059669","投稿情報":"#6b7280","曲名":"#9333ea"};
+let CFG,VIDEOS=[],SEED=null,CUR=null,RATINGS={},ROUND=0,ME=null,JOBT=null;
+
+async function j(u,o){
+  if(window.DEMO_API)return window.DEMO_API(u,o);   // デモ版（サーバなし）
+  const r=await fetch(u,o);const t=await r.text();let d;
+  try{d=JSON.parse(t)}catch(e){throw new Error(`サーバの応答を読めません（HTTP ${r.status}）: ${t.slice(0,200)}`)}
+  if(r.status===401&&d.login){showLogin();throw new Error("ログインしてください")}
+  if(!r.ok||d.error)throw new Error(d.error||`HTTP ${r.status}`);return d}
+function post(u,body){return j(u,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)})}
+function showLogin(){document.getElementById("login").style.display="flex";setTimeout(()=>document.getElementById("lpid").focus(),50)}
+async function doLogin(){
+  const e=document.getElementById("lerr");e.textContent="";
+  try{await post("/api/login",{pid:document.getElementById("lpid").value,pin:document.getElementById("lpin").value});
+    document.getElementById("login").style.display="none";location.reload()}catch(x){e.textContent=x.message}}
+async function doLogout(){await post("/api/logout",{});location.reload()}
+function showErr(e){console.error(e);document.getElementById("right").innerHTML=`<div class="note" style="color:#b42318">エラー: ${esc(e.message)}<br>サーバを起動したターミナルにも詳細が表示されます。</div>`}
+const _dec=document.createElement("textarea");
+function esc(s){_dec.innerHTML=String(s??"");return _dec.value.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}
+function bars(d){if(!d)return"";return`<div class="bars">${d.map((v,i)=>`<span title="${CFG.ja[CFG.emotions[i]]} ${(v*100).toFixed(0)}%" style="width:${v*100}%;background:${COLORS[CFG.emotions[i]]}"></span>`).join("")}</div>`}
+function badge(v){return v&&v.is_new&&!CFG.study?`<span class="badge" title="DB にない未知動画">NEW ${esc(v.category)}</span>`:""}
+function topEmo(d){if(!d)return"";return d.map((v,i)=>[v,i]).sort((a,b)=>b[0]-a[0]).slice(0,3).map(([v,i])=>`${CFG.ja[CFG.emotions[i]]} ${(v*100).toFixed(0)}%`).join("・")}
+
+async function init(){
+  CFG=await j("/api/config");ME=CFG.user;
+  if(CFG.study&&!ME){showLogin();return}
+  document.getElementById("modeTag").textContent=CFG.demo?"デモ版":CFG.study?"ユーザ評価モード":"分析モード";
+  if(ME){document.getElementById("userBox").innerHTML=`${esc(ME.pid)}${ME.is_admin?' ・ <a href="/admin">管理画面</a>':""} ・ <a href="#" onclick="doLogout();return false">ログアウト</a>`}
+  const showTabs=CFG.live||CFG.impression||(!CFG.demo&&CFG.personalize!==undefined);
+  if(showTabs)document.getElementById("tabs").style.display="flex";
+  if(CFG.live){document.getElementById("tabYT").style.display="";refreshJobs()}
+  if(CFG.impression){document.getElementById("tabImp").style.display="";
+    document.getElementById("impEx").innerHTML=(CFG.impression_examples||[]).map(x=>`<button type="button" onclick="document.getElementById('impq').value='${esc(x)}';impSearch()">${esc(x)}</button>`).join("")}
+  if(!CFG.demo&&CFG.personalize!==undefined)document.getElementById("tabHist").style.display="";
+  if(CFG.cluster_view)document.getElementById("clBtn").style.display="";
+  const pm=document.getElementById("playMode");try{pm.value=localStorage.getItem("playMode")||"embed"}catch(e){}
+  pm.onchange=()=>{try{localStorage.setItem("playMode",pm.value)}catch(e){}};
+  if(CFG.demo){if(CFG.title)document.querySelector("header h1").textContent=CFG.title;
+    document.getElementById("right").innerHTML=`<div class="note">${CFG.note||"左の一覧か地図から、好きな曲を1つ選んでください。<br>映像・歌詞・音響・投稿情報から<b>コメントにどんな感情が集まりそうか</b>を予測し、その傾向が近い曲を、<b>似ている理由</b>（どのモダリティのどの感情が共通か）と一緒に表示します。<br><br>「新しい動画」は、コメントがまだ少ない動画（コールドスタート）の例です。"}</div>`}
+  const m=document.getElementById("method");
+  CFG.methods.forEach(x=>m.add(new Option((CFG.method_ja&&CFG.method_ja[x])||x,x,false,x===CFG.main)));
+  if(CFG.has_multi){document.getElementById("axis").add(new Option("モダリティ×感情（主成分）","multi"),0);document.getElementById("axis").value="multi"}
+  else{document.getElementById("colorWrap").style.display="none"}
+  if(CFG.study){document.getElementById("methodWrap").style.display="none"}
+  if(!CFG.has_true){document.getElementById("trueWrap").style.display="none"}
+  renderLegend();renderTargets();renderRequire();
+  VIDEOS=await j("/api/videos");
+  const f=document.getElementById("flt");
+  if(CFG.new_categories.length&&!CFG.study){f.add(new Option("新しい動画（未知動画）すべて","new"));
+    CFG.new_categories.forEach(c=>f.add(new Option("新しい動画: "+c,"new:"+c)))}else{f.style.display="none"}
+  if(CFG.has_multi&&!CFG.study){f.style.display="";CFG.clusters.forEach((c,i)=>f.add(new Option(`クラスタ ${i+1}: ${c}`,"cl:"+i)))}
+  f.onchange=renderCands;
+  renderCands();try{drawMap()}catch(e){console.error(e)}
+  ["axis"].forEach(id=>document.getElementById(id).onchange=drawMap);
+  document.getElementById("colorBy").onchange=()=>{renderLegend();drawMap()};
+  m.onchange=()=>SEED&&select(SEED);
+  document.getElementById("showTrue").onchange=()=>SEED&&select(SEED);
+  document.getElementById("q").oninput=renderCands;
+  if(CFG.study){document.getElementById("right").innerHTML='<div class="note">左の一覧から、好きな曲（または気になる曲）を1つ選んでください。<br>その曲と雰囲気・感情が近いと予測される曲が表示されます。サムネイルをクリックすると再生できます。</div>'}
+}
+function tab(t){for(const [k,id] of [["pool","Pool"],["imp","Imp"],["yt","YT"],["hist","Hist"]]){
+    document.getElementById("tab"+id).classList.toggle("on",t===k);document.getElementById("pane"+id).style.display=t===k?"flex":"none"}
+  if(t==="hist")loadHist()}
+// ---- 印象で探す
+let IMP=null;
+async function impSearch(){
+  const q=document.getElementById("impq").value.trim();if(!q)return;
+  const box=document.getElementById("impRes");box.innerHTML='<div class="note">探しています…</div>';
+  try{IMP=await j(`/api/impression?q=${encodeURIComponent(q)}${targetsQ()}${reqQ()}`);renderImp()}
+  catch(e){box.innerHTML=`<div class="note" style="color:#b42318">${esc(e.message)}</div>`}}
+function likeBtns(vid,cur,src){if(CFG.demo)return"";return`<div class="lk">好み:${[1,2,3,4,5].map(n=>`<button class="${cur===n?"on":""}" onclick="setLike('${vid}',${n},'${src}',this)">${n}</button>`).join("")}</div>`}
+function renderImp(){
+  const d=IMP,info=document.getElementById("impInfo");
+  const vec=Object.entries(d.vector||{}).sort((a,b)=>b[1]-a[1]).map(([e,w])=>`<span class="chip"><i style="background:${COLORS[e]}"></i>${CFG.ja[e]} ${(w*100).toFixed(0)}%</span>`).join("");
+  info.innerHTML=(d.matched&&d.matched.length?`読み取った語: ${d.matched.map(esc).join("・")}<br>`:"")+(vec?`<div class="why" style="margin:2px 0">${vec}</div>`:"")
+    +(d.rest&&d.rest.length?`辞書にない語: ${d.rest.map(esc).join("・")}<br>`:"")+(d.personalized?`あなたの好み（${d.n_prefs} 曲の評価）も反映しています`:"")+(d.message?`<span style="color:#b42318">${esc(d.message)}</span>`:"");
+  document.getElementById("impRes").innerHTML=d.items.map(v=>`<div class="sr" style="align-items:flex-start"><img loading="lazy" src="${v.thumbnail}" onclick="play('${v.videoId}','impression')" style="cursor:pointer" alt="">
+    <div style="min-width:0;flex:1"><div class="t" style="font-size:12px;line-height:1.3">${v.rank}. ${badge(v)}${esc(v.title)}</div><div class="a small">${esc(v.artist)}${v.sim!=null?` ・ ${v.sim.toFixed(3)}`:""}${ytLink(v.videoId)}</div>
+    ${whyHtml(v.why,"当てはまった印象")}${likeBtns(v.videoId,v.liking,"impression")}</div>
+    <div class="b">${(v.in_pool||!CFG.study)?`<button class="btn" onclick="tab('pool');select('${v.videoId}')">起点に</button>`:""}</div></div>`).join("")||'<div class="note">見つかりませんでした</div>'}
+// ---- 好みの評価と履歴
+async function setLike(vid,n,src,btn){
+  try{const r=await post("/api/pref",{videoId:vid,liking:n,source:src});
+    if(btn)btn.parentElement.querySelectorAll("button").forEach(b=>b.classList.toggle("on",b===btn));
+    if(IMP){const x=IMP.items.find(v=>v.videoId===vid);if(x)x.liking=n}
+    const t=document.getElementById("likeMsg");if(t)t.textContent=r.n_prefs<CFG.pref_min?`（あと ${CFG.pref_min-r.n_prefs} 曲で好みを推薦に反映します）`:"（好みを推薦に反映します）";
+  }catch(e){alert(e.message)}}
+async function loadHist(){
+  const box=document.getElementById("histBox");box.innerHTML='<div class="note">読み込み中…</div>';
+  let d;try{d=await j("/api/history")}catch(e){box.innerHTML=`<div class="note">${esc(e.message)}</div>`;return}
+  const row=(v,src)=>`<div class="sr" style="align-items:flex-start"><img loading="lazy" src="${v.thumbnail||""}" onclick="play('${v.videoId}','history')" style="cursor:pointer" alt="">
+    <div style="min-width:0;flex:1"><div class="t" style="font-size:12px;line-height:1.3">${esc(v.title)}</div><div class="a small">${esc(v.artist||"")}</div>${likeBtns(v.videoId,v.liking,src)}</div></div>`;
+  box.innerHTML=`<div class="note" style="padding-bottom:0">${d.personalize?`好みの評価（1〜5）が ${d.pref_min} 曲以上になると、推薦と印象の検索にあなたの好みを反映します（いま ${d.n_prefs} 曲）。`:"好みの評価は記録だけします（推薦には反映しません）。"}</div>`
+    +`<div class="hsec">印象の検索の履歴</div>`+(d.queries.length?d.queries.map(q=>`<div class="hq" onclick="tab('imp');document.getElementById('impq').value=this.dataset.q;impSearch()" data-q="${esc(q.query)}">${esc(q.query)} <span class="small">${esc(q.time.slice(5,16))}</span></div>`).join(""):'<div class="note">まだありません</div>')
+    +`<div class="hsec">再生した曲（まだ評価していない）</div>`+(d.checked.length?d.checked.map(v=>row(v,"history")).join(""):'<div class="note">まだありません</div>')
+    +`<div class="hsec">評価した曲</div>`+(d.prefs.length?d.prefs.map(v=>row(v,"history")).join(""):'<div class="note">まだありません</div>')}
+let YTRES=[];
+async function ytSearch(){
+  const q=document.getElementById("ytq").value.trim();if(!q)return;
+  const box=document.getElementById("ytRes");box.innerHTML='<div class="note">検索中…</div>';
+  try{const d=await j(`/api/search?q=${encodeURIComponent(q)}`);YTRES=d.results;renderYT()}catch(e){box.innerHTML=`<div class="note" style="color:#b42318">${esc(e.message)}</div>`}}
+function ytBtn(r){
+  if(r.selectable)return`<button class="btn fill" onclick="tab('pool');select('${r.videoId}')">選ぶ</button>`;
+  if(r.known)return`<span class="st">DB にある曲</span>`;
+  if(r.job==="queued"||r.job==="running")return`<span class="st">解析中…</span>`;
+  if(r.job==="failed")return`<span class="st">解析できませんでした</span>`;
+  return`<button class="btn" onclick="analyze('${r.videoId}',this)">解析する</button>`}
+function renderYT(){document.getElementById("ytRes").innerHTML=YTRES.map(r=>`<div class="sr"><img loading="lazy" src="${r.thumbnail_url}" alt="">
+  <div style="min-width:0"><div class="t" style="font-size:12px;line-height:1.3">${esc(r.title)}</div><div class="a small">${esc(r.channelTitle)}</div></div><div class="b">${ytBtn(r)}</div></div>`).join("")||'<div class="note">見つかりませんでした</div>'}
+async function analyze(vid,btn){btn.disabled=true;const r=YTRES.find(x=>x.videoId===vid);
+  try{await post("/api/analyze",{videoId:vid,title:r?r.title:"",channelTitle:r?r.channelTitle:""});if(r)r.job="queued";renderYT();refreshJobs()}catch(e){alert(e.message);btn.disabled=false}}
+let JOBDONE=new Set();
+async function refreshJobs(){
+  clearTimeout(JOBT);let d;try{d=await j("/api/jobs")}catch(e){return}
+  const js=d.jobs||[];const lab={queued:"順番待ち",running:"解析中",done:"完了",failed:"失敗"};
+  document.getElementById("jobsBox").innerHTML=js.length?`<div class="small" style="padding:6px 10px;font-weight:700">解析を依頼した曲</div>`+js.slice().reverse().map(x=>`<div class="sr" style="padding:5px 10px">
+    <div style="min-width:0;font-size:12px">${esc(x.title||x.videoId)}<div class="st">${lab[x.status]||x.status}${x.message?"："+esc(x.message):""}</div></div>
+    <div class="b">${x.status==="done"?`<button class="btn fill" onclick="tab('pool');select('${x.videoId}')">選ぶ</button>`:""}</div></div>`).join(""):"";
+  const newly=js.filter(x=>x.status==="done"&&!JOBDONE.has(x.videoId));
+  if(newly.length&&JOBDONE.size+newly.length>0){newly.forEach(x=>JOBDONE.add(x.videoId));if(VIDEOS.length){VIDEOS=await j("/api/videos");renderCands();try{drawMap()}catch(e){}}}
+  for(const r of YTRES){const x=js.find(y=>y.videoId===r.videoId);if(x){r.job=x.status;if(x.status==="done")r.selectable=true}}if(YTRES.length)renderYT();
+  if(js.some(x=>x.status==="queued"||x.status==="running"))JOBT=setTimeout(refreshJobs,15000)}
+
+function renderLegend(){
+  const byCl=CFG.has_multi&&document.getElementById("colorBy").value==="cluster";
+  document.getElementById("legend").innerHTML=byCl?CFG.clusters.map((c,i)=>`<span><i style="background:${CLCOL[i%CLCOL.length]}"></i>${i+1}: ${esc(c)}</span>`).join("")
+    :CFG.emotions.map(e=>`<span><i style="background:${COLORS[e]}"></i>${CFG.ja[e]}</span>`).join("");
+  document.getElementById("legendNote").textContent=byCl?"点の色: クラスタ（モダリティ×感情の空間での k-means。名前は中心で強い感情2つと、主なモダリティ）／ ◆: 未知動画"
+    :"点の色: 平均と比べて特に多いと予測された感情 ／ ◆（緑の縁）: DB にない未知動画";
+}
+function clChip(v){return v&&v.cluster_name&&!CFG.study?`<span class="chip" title="クラスタ"><i style="background:${CLCOL[v.cluster%CLCOL.length]}"></i>${esc(v.cluster_name)}</span>`:""}
+function whyHtml(w,lbl){lbl=lbl||"似ている理由";if(!w||!w.reasons)return"";if(!w.reasons.length)return`<div class="why"><span class="lbl">${lbl}:</span>目立った共通点なし</div>`;
+  const r=w.reasons.map(x=>`<span class="chip"><i style="background:${COLORS[x.emo]}"></i>${esc(x.mod)}の${CFG.ja[x.emo]}</span>`).join("");
+  const mb=Object.entries(w.by_mod).map(([k,v])=>`<span title="${esc(k)} ${(v*100).toFixed(0)}%" style="width:${v*100}%;background:${MODCOL[k]||"#999"}"></span>`).join("");
+  return`<div class="why"><span class="lbl">${lbl}:</span>${r}<div class="modbar" title="根拠のモダリティの内訳">${mb}</div></div>`}
+function profHtml(p){if(!p||!p.length)return"";return`<div class="why"><span class="lbl">この曲の特徴:</span>${p.map(x=>`<span class="chip"><i style="background:${COLORS[x.emo]}"></i>${esc(x.mod)}の${CFG.ja[x.emo]}</span>`).join("")}</div>`}
+function renderCands(){
+  const q=document.getElementById("q").value.trim().toLowerCase();
+  const fv=document.getElementById("flt").value;
+  const okF=v=>fv==="all"||(fv==="db"&&!v.is_new)||(fv==="new"&&v.is_new)||(fv.startsWith("new:")&&v.is_new&&v.category===fv.slice(4))||(fv.startsWith("cl:")&&v.cluster===+fv.slice(3));
+  const list=VIDEOS.filter(v=>v.in_pool&&okF(v)&&okR(v)&&(!q||(v.title+" "+v.artist).toLowerCase().includes(q))).slice(0,300);
+  document.getElementById("cands").innerHTML=list.map(v=>`<div class="cand${v.videoId===SEED?" sel":""}" onclick="select('${v.videoId}')">
+    <img loading="lazy" src="${v.thumbnail}" alt=""><div><div class="t">${badge(v)}${esc(v.title)}</div><div class="a">${esc(v.artist)}${v.rated?' <span class="ok">✓ 回答済み</span>':""}</div></div></div>`).join("")||'<div class="note">該当なし</div>';
+}
+
+function drawMap(){
+  if(typeof Plotly==="undefined"){document.getElementById("map").innerHTML='<div class="note">地図の描画ライブラリ（Plotly）を読み込めませんでした。<b>pip install plotly</b> を実行してからアプリを起動し直してください（推薦の一覧は使えます）。</div>';return}
+  const ax=document.getElementById("axis").value,X="x_"+ax,Y="y_"+ax;
+  const byCl=CFG.has_multi&&document.getElementById("colorBy").value==="cluster";
+  const groups=byCl?CFG.clusters.map((c,i)=>[i,CLCOL[i%CLCOL.length],v=>v.cluster===i]):CFG.emotions.map(e=>[e,COLORS[e],v=>v.dominant===e]);
+  const traces=groups.map(([g,col,f])=>{const vs=VIDEOS.filter(v=>f(v)&&okR(v)&&(CFG.study||!v.is_new));return{type:"scatter",mode:"markers",
+    x:vs.map(v=>v[X]),y:vs.map(v=>v[Y]),text:vs.map(v=>v.title+"<br>"+v.artist+(v.cluster_name?"<br>["+v.cluster_name+"]":"")),customdata:vs.map(v=>v.videoId),hoverinfo:"text",
+    marker:{size:6,color:col,opacity:CUR?0.25:0.7},showlegend:false}});
+  const nv=CFG.study?[]:VIDEOS.filter(v=>v.is_new&&okR(v));
+  if(nv.length)traces.push({type:"scatter",mode:"markers",x:nv.map(v=>v[X]),y:nv.map(v=>v[Y]),customdata:nv.map(v=>v.videoId),
+    text:nv.map(v=>"NEW "+v.category+"<br>"+v.title+"<br>"+v.artist),hoverinfo:"text",showlegend:false,
+    marker:{size:9,symbol:"diamond",color:nv.map(v=>COLORS[v.dominant]),opacity:CUR?0.35:0.9,line:{color:"#0f766e",width:1.5}}});
+  const ann=[];
+  const src=ax==="va"?CFG.coords:ax==="pca"?CFG.loadings:null;
+  if(src){const s=ax==="va"?1:2.4/Math.max(...Object.values(src).map(p=>Math.hypot(p[0],p[1])));
+    for(const e of CFG.emotions){const p=src[e];ann.push({x:p[0]*s,y:p[1]*s,text:CFG.ja[e],showarrow:false,font:{size:11,color:COLORS[e]},opacity:.85})}}
+  if(CUR){
+    const sd=CUR.seed,its=CUR.items;
+    traces.push({type:"scatter",mode:"lines",x:its.flatMap(v=>[sd[X],v[X],null]),y:its.flatMap(v=>[sd[Y],v[Y],null]),
+      line:{color:"#c2410c",width:1},opacity:.35,hoverinfo:"skip",showlegend:false});
+    traces.push({type:"scatter",mode:"markers+text",x:its.map(v=>v[X]),y:its.map(v=>v[Y]),text:its.map(v=>String(v.rank??v.slot)),
+      textposition:"top center",textfont:{size:10,color:"#7c2d12"},customdata:its.map(v=>v.videoId),
+      hovertext:its.map(v=>v.title+"<br>"+v.artist),hoverinfo:"text",marker:{size:11,color:"#fff",line:{color:"#c2410c",width:2}},showlegend:false});
+    traces.push({type:"scatter",mode:"markers",x:[sd[X]],y:[sd[Y]],hovertext:[sd.title],hoverinfo:"text",
+      marker:{size:18,symbol:"star",color:"#c2410c",line:{color:"#fff",width:1}},showlegend:false});
+  }
+  const lab=ax==="va"?["← 不快　　快 →","← 沈静　　覚醒 →"]:ax==="multi"?["モダリティ×感情 第1主成分","第2主成分"]:["第1主成分","第2主成分"];
+  Plotly.react("map",traces,{margin:{l:44,r:12,t:10,b:40},xaxis:{title:{text:lab[0],font:{size:11}},zeroline:true,zerolinecolor:"#ddd",gridcolor:"#f0eee9"},
+    yaxis:{title:{text:lab[1],font:{size:11}},zeroline:true,zerolinecolor:"#ddd",gridcolor:"#f0eee9"},annotations:ann,
+    plot_bgcolor:"#fff",paper_bgcolor:"#fff",hovermode:"closest",dragmode:"pan"},{responsive:true,displaylogo:false,scrollZoom:true});
+  requestAnimationFrame(()=>{try{Plotly.Plots.resize("map")}catch(e){}});   // 凡例の行数が変わったときに地図の大きさを合わせる
+  const el=document.getElementById("map");el.removeAllListeners&&el.removeAllListeners("plotly_click");
+  el.on("plotly_click",ev=>{const id=ev.points[0].customdata;if(id){const v=VIDEOS.find(x=>x.videoId===id);if(v&&(v.in_pool||!CFG.study))select(id)}});
+}
+
+// 推薦の対象（シティポップ・ボーカロイド・既存曲 など）を選ぶチェックボックス
+function renderTargets(){
+  const T=CFG.targets||[],bar=document.getElementById("tgtBar");if(!T.length){bar.style.display="none";return}
+  let saved=null;try{saved=JSON.parse(localStorage.getItem("targets")||"null")}catch(e){}
+  const on=new Set(Array.isArray(saved)?saved:(CFG.targets_default||[]));
+  bar.innerHTML=`<b>推薦する曲:</b>`+T.map(t=>`<label title="${esc((t.db?["既存曲（DB）"]:[]).concat(t.categories).join(", "))}"><input type="checkbox" class="tg" value="${esc(t.name)}" ${on.has(t.name)?"checked":""}> ${esc(t.name)}<span class="n">（${t.n}）</span></label>`).join("");
+  bar.style.display="flex";
+  bar.querySelectorAll("input.tg").forEach(x=>x.onchange=()=>{try{localStorage.setItem("targets",JSON.stringify(targetNames()))}catch(e){}
+    post("/api/log",{event:"targets",seed:SEED,targets:targetNames()}).catch(()=>{});if(SEED)select(SEED)});
+}
+// 必須の特徴量: チェックしたモダリティの特徴がない動画を、起点の一覧・地図・推薦から外す
+function renderRequire(){
+  const R=CFG.require_options||[],bar=document.getElementById("reqBar");if(!R.length){bar.style.display="none";return}
+  let saved=null;try{saved=JSON.parse(localStorage.getItem("require")||"null")}catch(e){}
+  const on=new Set(Array.isArray(saved)?saved:(CFG.require_default||[]));
+  bar.innerHTML=`<b>必須の特徴量（ない動画は対象外）</b>`+R.map(r=>`<label><input type="checkbox" class="rq" value="${esc(r.key)}" ${on.has(r.key)?"checked":""}> ${esc(r.name)}<span class="n">（${r.n}）</span></label>`).join("");
+  bar.style.display="flex";
+  bar.querySelectorAll("input.rq").forEach(x=>x.onchange=()=>{try{localStorage.setItem("require",JSON.stringify(reqKeys()))}catch(e){}
+    post("/api/log",{event:"require",seed:SEED,require:reqKeys()}).catch(()=>{});
+    renderCands();try{drawMap()}catch(e){}
+    if(SEED){const v=VIDEOS.find(x=>x.videoId===SEED);if(v&&okR(v))select(SEED);else{SEED=null;CUR=null;document.getElementById("right").innerHTML='<div class="note">選んでいた曲には、必須にした特徴量がありません。別の曲を選んでください。</div>'}}});
+}
+function reqKeys(){return[...document.querySelectorAll("#reqBar input.rq:checked")].map(x=>x.value)}
+function okR(v){const r=reqKeys();return!r.length||!v.has||r.every(m=>v.has.includes(m))}
+function reqQ(){const r=reqKeys();return r.length?`&require=${encodeURIComponent(r.join(","))}`:""}
+function targetNames(){return[...document.querySelectorAll("#tgtBar input.tg:checked")].map(x=>x.value)}
+function targetsQ(){return(CFG.targets&&CFG.targets.length)?`&targets=${encodeURIComponent(targetNames().join(","))}`:""}
+
+async function select(id){
+  if(CFG.study&&!ME)return;
+  SEED=id;RATINGS={};
+  const method=document.getElementById("method").value;
+  try{
+    if(CFG.targets&&CFG.targets.length&&!targetNames().length){document.getElementById("right").innerHTML='<div class="note">上の「推薦する曲」を1つ以上選んでください。</div>';return}
+    CUR=await j(`/api/recommend?vid=${id}&method=${encodeURIComponent(method)}${targetsQ()}${reqQ()}`);
+    renderCands();renderRight();
+    if(window.innerWidth<1100)document.getElementById("right").closest(".panel").scrollIntoView({behavior:"smooth"});   // スマホでは推薦まで移動
+  }catch(e){CUR=null;showErr(e);return}
+  try{drawMap()}catch(e){console.error(e)}
+}
+
+function renderRight(){
+  const s=CUR.seed,showT=document.getElementById("showTrue").checked&&CFG.has_true;
+  let h=`<div class="seed"><img src="${s.thumbnail}" onclick="play('${s.videoId}')" style="cursor:pointer"><div><div class="small">選んだ曲</div>
+    <div style="font-weight:700;font-size:13px;line-height:1.35">${badge(s)}${esc(s.title)}</div><div class="small">${esc(s.artist)}${ytLink(s.videoId)}</div>${clChip(s)}${profHtml(s.profile)}
+    ${CFG.study?"":`<div class="small" style="margin-top:4px">予測: ${topEmo(s.dist)}</div>${bars(s.dist)}`}
+    ${showT&&s.true?`<div class="small" style="margin-top:4px">コメント: ${topEmo(s.true)}</div>${bars(s.true)}`:""}</div></div>`;
+  if(CUR.eval){const e=CUR.eval;h+=`<div class="note" style="padding-bottom:0">コメントの分布で見た推薦の感情の近さ（JSD、小さいほど近い）: <b>${e.hit_jsd.toFixed(3)}</b>　ランダムなら ${e.random_jsd.toFixed(3)}・上限 ${e.oracle_jsd.toFixed(3)}（正解のある推薦 ${e.n_with_true} 件で計算）</div>`}
+  if(CUR.items.some(v=>v.why)){h+=`<div class="small" style="padding:6px 12px 0">似ている理由 = 両方の曲で平均より強いと予測された「モダリティの感情」。帯は根拠のモダリティの内訳:
+    ${Object.entries(MODCOL).map(([k,c])=>`<span style="white-space:nowrap"><i style="display:inline-block;width:8px;height:8px;background:${c};border-radius:2px;margin:0 2px 0 6px"></i>${k}</span>`).join("")}</div>`}
+  if(!CUR.items.length)h+=`<div class="note">この手法では、この動画の予測分布がありません（未知動画で特徴が取得できていない手法）。</div>`;
+  if(CFG.study)h+=`<div class="note" style="padding-bottom:4px">各動画について、<b>選んだ曲と雰囲気・感情が近いか</b>と<b>見てみたいか</b>を 1（全くそう思わない）〜5（とてもそう思う）で答えてください。サムネイルをクリックすると再生できます。</div>`;
+  for(const v of CUR.items){
+    const key=v.videoId,r=RATINGS[key]||{};
+    h+=`<div class="rec"><div class="rk">${v.rank??v.slot}</div><img loading="lazy" src="${v.thumbnail}" onclick="play('${key}')" alt="">
+      <div><div class="t">${badge(v)}${esc(v.title)}</div><div class="a">${esc(v.artist)}${v.sim!=null&&!CFG.study?` ・ 類似度 ${v.sim.toFixed(3)}`:""}${ytLink(key)}</div>
+      ${whyHtml(v.why)}${v.why&&!CFG.demo_noexp?`<button class="xbtn" onclick="toggleXp('${key}',this)">なぜこの曲？（詳しく）</button>`:""}${CFG.study?"":`${clChip(v)}<div class="small" style="margin-top:3px">予測: ${topEmo(v.dist)}</div>${bars(v.dist)}`}${showT&&v.true?`<div class="small" style="margin-top:3px">コメント: ${topEmo(v.true)}</div>${bars(v.true)}`:""}</div>
+      ${CFG.study?`<div class="rate">${q(key,"emotion_match","感情の近さ",r)}${q(key,"want_to_watch","見てみたい",r)}
+        <label class="q"><input type="checkbox" ${r.known?"checked":""} onchange="setR('${key}','known',this.checked)"> 知っている</label></div>`:""}<div id="xp-${key}" style="grid-column:1/-1"></div></div>`;
+  }
+  if(CFG.study){h+=`<button id="sub" class="submit" onclick="submitR()" disabled>回答を送信</button><div class="small" style="padding:0 12px 12px">送信済み: ${ROUND} 曲</div>`}
+  document.getElementById("rightTitle").textContent=CFG.study?`推薦された動画（${CUR.items.length} 件）`:`推薦（上位 ${CUR.items.length} 件）`;
+  document.getElementById("right").innerHTML=h;document.getElementById("right").scrollTop=0;checkDone();
+}
+function q(key,f,label,r){return`<span class="q"><b>${label}</b>${[1,2,3,4,5].map(n=>`<button class="${r[f]===n?"on":""}" onclick="setR('${key}','${f}',${n},this)">${n}</button>`).join("")}</span>`}
+function setR(key,f,val,btn){RATINGS[key]=RATINGS[key]||{};RATINGS[key][f]=val;
+  if(btn){btn.parentElement.querySelectorAll("button").forEach(b=>b.classList.toggle("on",b===btn))}checkDone()}
+function checkDone(){const b=document.getElementById("sub");if(!b)return;
+  b.disabled=!CUR.items.every(v=>RATINGS[v.videoId]&&RATINGS[v.videoId].emotion_match&&RATINGS[v.videoId].want_to_watch)}
+async function submitR(){
+  const ratings=CUR.items.map(v=>({videoId:v.videoId,slot:v.slot,...RATINGS[v.videoId]}));
+  await post("/api/rate",{seed:SEED,ratings,...(CFG.targets&&CFG.targets.length?{targets:targetNames()}:{}),require:reqKeys()});
+  ROUND++;const v=VIDEOS.find(x=>x.videoId===SEED);if(v)v.rated=true;CUR=null;SEED=null;drawMap();renderCands();
+  document.getElementById("right").innerHTML=`<div class="note">送信しました（${ROUND} 曲目）。<br>続けて、別の好きな曲を左の一覧から選んでください。</div>`;
+}
+// ---- 再生: この画面で（YouTube の埋め込み）/ YouTube で開く。埋め込みが許可されていない動画は自動で案内する
+const ytURL=id=>`https://www.youtube.com/watch?v=${id}`;
+function ytLink(id){if(CFG.no_play)return"";return`<a class="ytl" href="${ytURL(id)}" target="_blank" rel="noopener" onclick="logExt('${id}')">YouTube ↗</a>`}
+function logExt(id){if(!window.DEMO_API)post("/api/log",{event:"play_external",seed:SEED,videoId:id}).catch(()=>{})}
+let YTAPI=null;
+function loadYT(){if(YTAPI)return YTAPI;YTAPI=new Promise(res=>{if(window.YT&&YT.Player)return res(true);
+  window.onYouTubeIframeAPIReady=()=>res(true);const t=document.createElement("script");t.src="https://www.youtube.com/iframe_api";
+  t.onerror=()=>res(false);document.head.appendChild(t);setTimeout(()=>res(!!(window.YT&&YT.Player)),5000)});return YTAPI}
+let YTP=null;
+function embedFail(id,code){document.getElementById("frameBox").innerHTML=`<div style="color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;gap:12px;text-align:center;padding:20px">
+  <div>この動画は、YouTube 以外での再生（埋め込み）が許可されていません${code?`（コード ${code}）`:""}。</div>
+  <a href="${ytURL(id)}" target="_blank" rel="noopener" onclick="logExt('${id}')" style="background:#c00;color:#fff;padding:10px 18px;border-radius:8px;text-decoration:none;font-weight:700">YouTube で開く ↗</a></div>`;
+  try{const n=JSON.parse(localStorage.getItem("noEmbed")||"[]");if(!n.includes(id)){n.push(id);localStorage.setItem("noEmbed",JSON.stringify(n.slice(-500)))}}catch(e){}
+  if(!window.DEMO_API)post("/api/log",{event:"embed_error",videoId:id,code}).catch(()=>{})}
+function noEmbed(id){try{return JSON.parse(localStorage.getItem("noEmbed")||"[]").includes(id)}catch(e){return false}}
+async function play(id,src){
+  if(CFG.no_play){document.getElementById("player").style.display="flex";document.getElementById("ytOpen").innerHTML="";document.getElementById("likeBar").style.display="none";
+    document.getElementById("frameBox").innerHTML=`<div style="color:#fff;display:flex;align-items:center;justify-content:center;height:100%;text-align:center;padding:20px">この展示用の画面では再生できません。<br>ポスターの QR コードからスマホで開くと、YouTube で聴けます。</div>`;return}
+  const mode=noEmbed(id)?"youtube":document.getElementById("playMode").value;   // 前に埋め込みできなかった動画は YouTube で開く
+  document.getElementById("player").style.display="flex";
+  document.getElementById("ytOpen").innerHTML=`<a href="${ytURL(id)}" target="_blank" rel="noopener" style="color:#fff" onclick="logExt('${id}')">YouTube で開く ↗</a>`;
+  const box=document.getElementById("frameBox");
+  if(mode==="youtube"){window.open(ytURL(id),"_blank","noopener");
+    box.innerHTML=`<div style="color:#fff;display:flex;align-items:center;justify-content:center;height:100%;text-align:center;padding:20px">YouTube を別のタブで開きました。<br>見終わったら、下で好みを評価できます。</div>`}
+  else{box.innerHTML='<div id="ytp" style="width:100%;height:100%"></div>';
+    let ok=await loadYT();
+    if(ok){try{YTP=new YT.Player("ytp",{videoId:id,host:"https://www.youtube-nocookie.com",playerVars:{autoplay:1,rel:0},
+        events:{onError:e=>{if([2,5,100,101,150,153].includes(e.data))embedFail(id,e.data)}}})}catch(e){ok=false}}
+    if(!ok)box.innerHTML=`<iframe src="https://www.youtube-nocookie.com/embed/${id}?autoplay=1" style="width:100%;height:100%;border:0" allow="autoplay; encrypted-media" allowfullscreen></iframe>`}
+  const lb=document.getElementById("likeBar");
+  if(!CFG.demo&&CFG.personalize!==undefined){const cur=(IMP&&(IMP.items.find(v=>v.videoId===id)||{}).liking)||null;
+    lb.innerHTML=`この曲の好み:${[1,2,3,4,5].map(n=>`<button class="${cur===n?"on":""}" onclick="setLike('${id}',${n},'player',this)">${n}</button>`).join("")}<span id="likeMsg" class="small" style="color:#ddd"></span>`;lb.style.display="flex"}
+  else lb.style.display="none";
+  if(!window.DEMO_API)post("/api/log",{event:mode==="youtube"?"play_external":"play",seed:SEED,videoId:id,source:src||"recommend"}).catch(()=>{})}
+function closePlayer(){try{YTP&&YTP.destroy&&YTP.destroy()}catch(e){}YTP=null;document.getElementById("frameBox").innerHTML="";document.getElementById("player").style.display="none"}
+// ---- 推薦の根拠（詳しく）
+async function toggleXp(vid,btn){const box=document.getElementById("xp-"+vid);if(box.innerHTML){box.innerHTML="";btn.textContent="なぜこの曲？（詳しく）";return}
+  btn.textContent="閉じる";box.innerHTML='<div class="xp">読み込み中…</div>';
+  try{const d=await j(`/api/explain?seed=${SEED}&vid=${vid}${targetsQ()}${reqQ()}`);box.innerHTML=xpHtml(d)}
+  catch(e){box.innerHTML=`<div class="xp">${esc(e.message)}</div>`}
+  if(!window.DEMO_API)post("/api/log",{event:"explain_open",seed:SEED,videoId:vid}).catch(()=>{})}
+function zbar(z){const x=Math.max(-1,Math.min(3,z));return x>=0?`left:30%;width:${x/3*70}%`:`left:${30+x*30}%;width:${-x*30}%`}
+function xpHtml(d){if(!d||!d.sentence)return'<div class="xp">根拠を計算できませんでした</div>';
+  const lvc={"とても近い":"","近い":"l2","やや近い":"l3","あまり近くない":"l4"}[d.level]||"";
+  let h=`<div class="xp"><div><span class="lv ${lvc}">${esc(d.level||"")}</span><span class="small">候補 ${d.n_candidates.toLocaleString()} 曲の中で ${d.rank} 番目に近い${d.personalized?"（あなたの好みも反映）":""}</span></div>
+    <div style="margin:4px 0">${esc(d.sentence)}</div>`;
+  if(d.shared&&d.shared.length){h+=`<div class="sub">共通して強い感情（平均からの強さ。灰＝選んだ曲、橙＝この曲）</div>`+d.shared.map(x=>row(x)).join("")}
+  if(d.diff){h+=`<div class="sub">違う点</div>`+row(d.diff)}
+  if(d.common_words&&d.common_words.length)h+=`<div class="sub">共通する歌詞の言葉</div><div>${d.common_words.map(w=>`<span class="chip">${esc(w)}</span>`).join("")}</div>`;
+  if(d.meta&&d.meta.length)h+=`<div class="sub">曲の情報</div><table><tr><td></td><td class="small">選んだ曲</td><td class="small">この曲</td></tr>${d.meta.map(m=>`<tr><td>${esc(m.label)}</td><td>${esc(m.seed)}</td><td>${esc(m.rec)}${m.close?' <span class="ok">✓ 近い</span>':""}</td></tr>`).join("")}</table>`;
+  if(d.desc_rec)h+=`<div class="sub">映像の説明（Gemini による要約）</div><div class="desc">この曲: ${esc(d.desc_rec)}…</div>${d.desc_seed?`<div class="desc">選んだ曲: ${esc(d.desc_seed)}…</div>`:""}`;
+  return h+"</div>";
+  function row(x){return`<div class="row"><span>${esc(x.mod)}の<b style="color:${COLORS[x.emo]}">${CFG.ja[x.emo]}</b></span>
+    <span class="bars"><b></b><i class="s" style="${zbar(x.z_seed)}"></i><i class="r" style="${zbar(x.z_rec)}"></i></span>
+    <span class="num">${x.z_seed>=0?"+":""}${x.z_seed.toFixed(1)} / ${x.z_rec>=0?"+":""}${x.z_rec.toFixed(1)}</span></div>`}}
+// ---- クラスタの分析（ワードクラウド・メタデータの統計）
+let CL=null,CLSEL=0,CLWM="words",CLVAR=null;
+async function openClusters(){document.getElementById("clModal").style.display="flex";
+  if(!CL){document.getElementById("clMain").innerHTML='<div class="note">計算しています…</div>';
+    try{CL=await j("/api/clusters")}catch(e){document.getElementById("clMain").innerHTML=`<div class="note">${esc(e.message)}</div>`;return}}
+  CLVAR=CLVAR||(CL.vars[0]||{}).key;renderClusters()}
+function closeClusters(){document.getElementById("clModal").style.display="none"}
+const pfmt=p=>p<0.001?"p < .001":`p = ${p.toFixed(3)}`;
+function renderClusters(){
+  const cs=CL.clusters;if(!cs.length){document.getElementById("clMain").innerHTML='<div class="note">クラスタがありません</div>';return}
+  document.getElementById("clSide").innerHTML=`<div style="padding:10px 12px;font-weight:700">クラスタ（${cs.length}）<div class="small" style="font-weight:400">予測した「モダリティ×感情」の近さでまとめた曲のグループ</div></div>`+
+    cs.map(c=>`<button class="${c.id===CLSEL?"on":""}" onclick="CLSEL=${c.id};renderClusters()"><i style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${CLCOL[c.id%CLCOL.length]};margin-right:6px"></i>${c.id+1}. ${esc(c.name)}<div class="small">${c.n} 曲（うち未知動画 ${c.n_new}）</div></button>`).join("")+
+    `<div style="padding:10px 12px"><button class="btn" onclick="closeClusters()">閉じる</button></div>`;
+  const c=cs[CLSEL],emo=a=>(a||[]).map(e=>`<span class="chip"><i style="background:${COLORS[e.emo]}"></i>${CFG.ja[e.emo]} ×${e.lift.toFixed(2)}</span>`).join("");
+  let h=`<h3>${CLSEL+1}. ${esc(c.name)} <span class="small">${c.n} 曲・うち未知動画 ${c.n_new}${Object.keys(c.new_categories||{}).length?`（${Object.entries(c.new_categories).map(([k,v])=>esc(k)+" "+v).join("、")}）`:""}</span></h3>
+    <div class="small">予測した感情（平均との比）: ${emo(c.emotions)}${c.true_emotions?`<br>コメントの感情（正解、DB の曲）: ${emo(c.true_emotions)}`:""}</div>`;
+  h+=`<h4>このクラスタの特徴（ほかのクラスタと比べて有意に高い／低い）</h4>`+(c.highlights.length?c.highlights.map(x=>`<span class="hl ${x.dir==="高い"?"up":"dn"}" title="効果量 ${x.delta}、${pfmt(x.p)}（Holm 補正）">${esc(x.label)}が${x.dir}（${esc(x.text)}）</span>`).join(""):'<span class="small">目立った差はありません</span>');
+  if(CL.has_words){h+=`<h4>歌詞の言葉 <span class="small" style="font-weight:400">${c.n_lyrics||0} 曲の歌詞から　<label><input type="radio" name="wm" ${CLWM==="words"?"checked":""} onchange="CLWM='words';renderClusters()"> 特徴的な言葉</label> <label><input type="radio" name="wm" ${CLWM==="words_freq"?"checked":""} onchange="CLWM='words_freq';renderClusters()"> よく出る言葉</label></span></h4><svg id="cloud"></svg>
+    <div class="small">${CLWM==="words"?"特徴的な言葉: その言葉を含む曲の割合が、ほかのクラスタより高いほど大きく表示（2つの割合の差の z 値）":"よく出る言葉: その言葉を含む曲の数が多いほど大きく表示"}</div>`}
+  else h+=`<h4>歌詞の言葉</h4><div class="small">歌詞の言葉のデータ（lyrics_words.csv）がありません。実験の環境で make_extras.py を実行してデータを入れ直すと表示されます。</div>`;
+  if(CL.vars.length){h+=`<h4>メタデータの比較 <select onchange="CLVAR=this.value;renderClusters()">${CL.vars.map(v=>`<option value="${v.key}" ${v.key===CLVAR?"selected":""}>${esc(v.label)}</option>`).join("")}</select></h4><div id="clBox" style="height:260px"></div>
+    <table class="ctab"><tr><th>変数</th><th>このクラスタ（中央値）</th><th>四分位範囲</th><th>n</th><th>効果量 δ</th><th>全体の検定</th></tr>`+
+    CL.vars.map(v=>{const st=c.stats[v.key]||{},t=CL.tests.find(x=>x.var===v.key)||{};const cls=st.p_holm!=null&&st.p_holm<0.05&&Math.abs(st.delta)>=0.147?(st.delta>0?"up":"dn"):"";
+      return`<tr><td>${esc(v.label)}</td><td class="${cls}">${esc(st.text||"—")}</td><td>${st.n?`${fmtv(st.q1,v)} 〜 ${fmtv(st.q3,v)}`:"—"}</td><td>${st.n||0}</td><td>${st.delta!=null?st.delta.toFixed(2):"—"}</td><td>${t.p!=null?`ε² = ${t.eps2}、${pfmt(t.p)}`:"—"}</td></tr>`}).join("")+
+    `</table><div class="small" style="margin-top:4px">クラスタ間の差は Kruskal–Wallis 検定（ε²）、このクラスタと残りの比較は Mann–Whitney の U 検定（Cliff の δ、Holm 補正）。色付きは補正後 p &lt; .05 かつ |δ| ≥ 0.147。</div>`;
+    const pt=CL.tests.filter(t=>t.cramers_v!=null);
+    if(pt.length)h+=`<h4>割合の比較</h4><table class="ctab"><tr><th>変数</th><th>このクラスタ</th><th>全体の検定</th></tr>${pt.map(t=>`<tr><td>${esc(t.label)}</td><td>${c.props[t.var]&&c.props[t.var].rate!=null?(c.props[t.var].rate*100).toFixed(0)+"%":"—"}</td><td>Cramér の V = ${t.cramers_v}、${pfmt(t.p)}</td></tr>`).join("")}</table>`}
+  else h+=`<h4>メタデータ</h4><div class="small">メタデータ（video_meta.csv）がありません。</div>`;
+  document.getElementById("clMain").innerHTML=h;
+  if(CL.has_words)wordCloud(document.getElementById("cloud"),(c[CLWM]||[]).map(w=>({t:w.w,v:CLWM==="words"?w.score:w.n,n:w.n})),CLCOL[c.id%CLCOL.length]);
+  if(CL.vars.length&&typeof Plotly!=="undefined"){const v=CL.vars.find(x=>x.key===CLVAR)||CL.vars[0];
+    const tr=cs.map(k=>{const st=k.stats[v.key];if(!st||!st.n)return null;return{type:"box",name:`${k.id+1}`,x:[`${k.id+1}`],q1:[st.q1],median:[st.median],q3:[st.q3],lowerfence:[st.p5],upperfence:[st.p95],
+      marker:{color:CLCOL[k.id%CLCOL.length]},line:{width:k.id===CLSEL?3:1},fillcolor:k.id===CLSEL?CLCOL[k.id%CLCOL.length]:"rgba(0,0,0,0.04)",hovertext:k.name}}).filter(Boolean);
+    Plotly.newPlot("clBox",tr,{margin:{l:60,r:10,t:10,b:30},showlegend:false,yaxis:{type:v.log?"log":"linear",title:{text:v.label+(v.unit?`（${v.unit}）`:""),font:{size:11}}},
+      xaxis:{title:{text:"クラスタ（箱は四分位、ひげは5〜95%）",font:{size:11}}}},{displayModeBar:false,responsive:true})}}
+function fmtv(x,v){if(x==null||isNaN(x))return"—";if(v.unit==="年")return x.toFixed(0);if(Math.abs(x)>=10000)return(x/10000).toFixed(1)+"万";return Math.abs(x)>=100?x.toFixed(0):x.toFixed(2)}
+// ワードクラウド（外部ライブラリなし。大きい言葉から、中心からのらせんに沿って重ならない場所に置く）
+function wordCloud(svg,words,color){
+  const W=svg.clientWidth||700,H=svg.clientHeight||300;svg.setAttribute("viewBox",`0 0 ${W} ${H}`);
+  if(!words.length){svg.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle" font-size="13" fill="#999">言葉がありません</text>`;return}
+  const ctx=document.createElement("canvas").getContext("2d"),vs=words.map(w=>w.v),mx=Math.max(...vs),mn=Math.min(...vs),placed=[],out=[];
+  const shades=["#1f2328","#374151",color,color,"#6b7280"];
+  words.slice().sort((a,b)=>b.v-a.v).forEach((w,k)=>{
+    const fs=Math.round(12+(mx>mn?(w.v-mn)/(mx-mn):1)*30);ctx.font=`700 ${fs}px "Hiragino Sans","Noto Sans JP",sans-serif`;
+    const tw=ctx.measureText(w.t).width,th=fs*1.05;
+    for(let t=0;t<600;t+=0.35){const r=3.2*t,x=W/2+r*Math.cos(t)*1.6-tw/2,y=H/2+r*Math.sin(t)*0.9-th/2;
+      if(x<2||y<2||x+tw>W-2||y+th>H-2)continue;
+      if(placed.some(p=>x<p[0]+p[2]+3&&x+tw+3>p[0]&&y<p[1]+p[3]+1&&y+th+1>p[1]))continue;
+      placed.push([x,y,tw,th]);out.push(`<text x="${x}" y="${y+fs*0.85}" font-size="${fs}" font-weight="700" fill="${shades[k%shades.length]}" font-family='"Hiragino Sans","Noto Sans JP",sans-serif'><title>${esc(w.t)}（${w.n} 曲）</title>${esc(w.t)}</text>`);break}});
+  svg.innerHTML=out.join("")}
+
+init().catch(showErr);
+</script>
+</body>
+</html>
